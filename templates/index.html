@@ -191,18 +191,40 @@
             }
         });
 
-        async function getMotivation(goalId) {
-            try {
-                const response = await fetch(`/motivation/${goalId}`, {
-                    method: 'POST'
-                });
-                const data = await response.json();
-                
-                alert(`⚡ MOTIVATION:\n\n${data.motivation}`);
-            } catch (error) {
-                alert('Failed to get motivation');
-            }
+   async function getMotivation(goalId) {
+    // Show loading message
+    const loadingMsg = document.createElement('div');
+    loadingMsg.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 10000; text-align: center;';
+    loadingMsg.innerHTML = '<div style="color: #0A3323; font-size: 1.2rem;">⚡ Generating motivation...</div>';
+    document.body.appendChild(loadingMsg);
+
+    try {
+        const response = await fetch(`/motivation/${goalId}`, {
+            method: 'POST'
+        });
+        
+        if (!response.ok) {
+            throw new Error('Failed to fetch motivation');
         }
+        
+        const data = await response.json();
+        
+        // Remove loading message
+        document.body.removeChild(loadingMsg);
+        
+        // Show motivation
+        alert(`⚡ MOTIVATION:\n\n${data.motivation}`);
+        
+    } catch (error) {
+        // Remove loading message
+        if (loadingMsg.parentNode) {
+            document.body.removeChild(loadingMsg);
+        }
+        
+        console.error('Motivation error:', error);
+        alert('Failed to get motivation. Please try again.');
+    }
+}
 
         function showJournalModal(goalId) {
             const allCards = document.querySelectorAll('.goal-card');
