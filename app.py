@@ -76,17 +76,19 @@ def get_motivation(goal_id):
     return jsonify({'motivation': motivation})
 
 if __name__ == '__main__':
+    # Auto-load goals if database is empty
     if not db.get_all_goals():
-        print("Loading initial goals...")
         from main import setup_initial_goals
         setup_initial_goals(db)
+        print("✅ Initial goals loaded!")
     
     print("\n" + "="*60)
     print("🌟 Vision Board AI Agent Web App")
     print("="*60)
     print("\n🚀 Server starting...")
-    print("📱 Open your browser and go to: http://localhost:5000")
-    print("\n💡 Press Ctrl+C to stop the server")
     print("="*60 + "\n")
     
-    app.run(debug=True, port=5000)
+    # Use environment variable for port (Render sets this)
+    import os
+    port = int(os.environ.get('PORT', 5000))
+    app.run(host='0.0.0.0', port=port, debug=False)
