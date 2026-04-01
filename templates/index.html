@@ -3,377 +3,172 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vision Board AI Agent</title>
+    <title>My Goals - Vision Board AI</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>✨ Vision Board AI Agent</h1>
-            <p>Your Personal AI Coach for Goal Achievement</p>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="header-content">
+                <h1>✨ My Vision Board</h1>
+                <button class="btn-add-goal" onclick="showAddGoalModal()">+ Add New Goal</button>
+            </div>
         </header>
 
-        <div class="stats">
+        <!-- Stats -->
+        <div class="stats-grid">
             <div class="stat-card">
                 <div class="stat-number">{{ stats.total }}</div>
                 <div class="stat-label">Total Goals</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-number">{{ stats.completed }}</div>
-                <div class="stat-label">Completed</div>
             </div>
             <div class="stat-card">
                 <div class="stat-number">{{ stats.in_progress }}</div>
                 <div class="stat-label">In Progress</div>
             </div>
             <div class="stat-card">
-                <div class="stat-number">{{ stats.not_started }}</div>
-                <div class="stat-label">Not Started</div>
+                <div class="stat-number">{{ stats.completed }}</div>
+                <div class="stat-label">Completed</div>
             </div>
         </div>
 
-        <div class="nav">
-            <a href="/" class="nav-btn active">📋 Goals</a>
-            <a href="/chat" class="nav-btn">💬 Chat</a>
+        <!-- Empty State or Goals -->
+        {% if goals|length == 0 %}
+        <div class="empty-state">
+            <div class="empty-icon">🎯</div>
+            <h2>No Goals Yet!</h2>
+            <p>Start your journey by adding your first goal</p>
+            <button class="cta-button" onclick="showAddGoalModal()">Create Your First Goal</button>
         </div>
-
+        {% else %}
+        <!-- Goals Grid -->
         <div class="goals-grid">
             {% for goal in goals %}
-            <div class="goal-card">
+            <div class="goal-card" onclick="openGoalDetail({{ goal.id }})">
                 <div class="goal-header">
                     <h3>{{ goal.title }}</h3>
-                    <span class="priority priority-{{ goal.priority }}">{{ goal.priority }}</span>
+                    <span class="priority-badge priority-{{ goal.priority }}">{{ goal.priority }}</span>
                 </div>
-                
-                <div class="goal-info">
-                    <span class="category">{{ goal.category }}</span>
-                    <span class="timeframe">⏱️ {{ goal.timeframe }}</span>
+                <div class="goal-category">{{ goal.category }}</div>
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: {{ goal.progress }}%"></div>
+                    </div>
+                    <span class="progress-text">{{ goal.progress }}%</span>
                 </div>
-
-                <div class="progress-bar">
-                    <div class="progress-fill" style="width: {{ goal.progress }}%"></div>
+                <div class="goal-footer">
+                    <span class="status-badge status-{{ goal.status }}">
+                        {% if goal.status == 'completed' %}✅{% elif goal.status == 'in_progress' %}🔄{% else %}⭕{% endif %}
+                        {{ goal.status.replace('_', ' ').title() }}
+                    </span>
                 </div>
-                <div class="progress-text">{{ goal.progress }}% complete</div>
-
-                <div class="status-badge status-{{ goal.status }}">
-                    {% if goal.status == 'completed' %}✅{% elif goal.status == 'in_progress' %}🔄{% else %}⭕{% endif %}
-                    {{ goal.status.replace('_', ' ').title() }}
-                </div>
-
-                {% if goal.next_action %}
-                <div class="next-action">
-                    <strong>Next:</strong> {{ goal.next_action[:100] }}...
-                </div>
-                {% endif %}
-
-                <div class="goal-actions">
-                    <button class="btn btn-primary" onclick="generateRoadmap({{ goal.id }})">
-                        🗺️ Roadmap
-                    </button>
-                    <button class="btn btn-secondary" onclick="showUpdateModal({{ goal.id }})">
-                        📊 Update
-                    </button>
-                    <button class="btn btn-success" onclick="getMotivation({{ goal.id }})">
-                        ⚡ Motivate
-                    </button>
-                    <button class="btn btn-journal" onclick="showJournalModal({{ goal.id }})">
-                        📝 Journal
-                    </button>
-                </div>
-
-                <div id="roadmap-{{ goal.id }}" class="roadmap-container" style="display: none;"></div>
             </div>
             {% endfor %}
         </div>
+        {% endif %}
+
+        <!-- Chat Button (Floating) -->
+        <button class="chat-fab" onclick="window.location.href='/chat'">💬</button>
     </div>
 
-    <div id="updateModal" class="modal">
-        <div class="modal-content">
-            <span class="close" onclick="closeModal()">&times;</span>
-            <h2>Update Progress</h2>
-            <form id="updateForm">
-                <input type="hidden" id="goalId">
+    <!-- Add Goal Modal -->
+    <div id="addGoalModal" class="modal">
+        <div class="modal-content modal-large">
+            <span class="close" onclick="closeAddGoalModal()">&times;</span>
+            <h2>🎯 Create New Goal</h2>
+            <form id="addGoalForm">
+                <div class="form-group">
+                    <label>What do you want to achieve?</label>
+                    <input type="text" id="goalTitle" placeholder="e.g., Learn to play guitar" required>
+                </div>
                 
-                <label>What did you accomplish?</label>
-                <textarea id="updateText" rows="3" required></textarea>
-                
-                <label>Progress Increase (%)</label>
-                <input type="number" id="progressIncrease" value="5" min="0" max="100">
-                
-                <button type="submit" class="btn btn-primary">Save Update</button>
-            </form>
-        </div>
-    </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select id="goalCategory">
+                            <option value="🎵 Music & Arts">🎵 Music & Arts</option>
+                            <option value="💼 Career">💼 Career</option>
+                            <option value="✈️ Travel">✈️ Travel</option>
+                            <option value="🎓 Education">🎓 Education</option>
+                            <option value="💪 Health & Fitness">💪 Health & Fitness</option>
+                            <option value="💰 Finance">💰 Finance</option>
+                            <option value="🎨 Creative">🎨 Creative</option>
+                            <option value="👥 Relationships">👥 Relationships</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Priority</label>
+                        <select id="goalPriority">
+                            <option value="high">🔴 High</option>
+                            <option value="medium" selected>🟡 Medium</option>
+                            <option value="low">🟢 Low</option>
+                        </select>
+                    </div>
+                </div>
 
-    <div id="journalModal" class="modal">
-        <div class="modal-content" style="max-width: 700px;">
-            <span class="close" onclick="closeJournalModal()">&times;</span>
-            <h2>📝 Goal Journal</h2>
-            <p id="journalGoalTitle" style="color: #0A3323; font-weight: bold; margin-bottom: 20px;"></p>
-            <form id="journalForm">
-                <input type="hidden" id="journalGoalId">
-                
-                <label>Write about your journey with this goal:</label>
-                <textarea id="journalEntry" rows="6" placeholder="Share your story..."></textarea>
-                
-                <label style="margin-top: 15px;">Add Photos (optional):</label>
-                <input type="file" id="journalImages" accept="image/*" multiple style="margin-bottom: 10px;">
-                <div id="imagePreview" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px;"></div>
-                
-                <button type="submit" class="btn btn-primary">💾 Save Entry</button>
+                <div class="form-group">
+                    <label>Timeframe</label>
+                    <input type="text" id="goalTimeframe" placeholder="e.g., 6 months, 2026, Summer 2026">
+                </div>
+
+                <button type="submit" class="btn-submit">Create Goal & Generate Roadmap ✨</button>
             </form>
-            
-            <div id="journalHistory" style="margin-top: 30px;">
-                <h3 style="color: #0A3323;">Past Entries</h3>
-                <div id="journalEntriesList"></div>
-            </div>
         </div>
     </div>
 
     <script>
-        async function generateRoadmap(goalId) {
-            const container = document.getElementById(`roadmap-${goalId}`);
-            container.innerHTML = '<div class="loading">🧠 AI is generating your roadmap...</div>';
-            container.style.display = 'block';
-
-            try {
-                const response = await fetch(`/generate-roadmap/${goalId}`, {
-                    method: 'POST'
-                });
-                const data = await response.json();
-                
-                container.innerHTML = `
-                    <div class="roadmap">
-                        <h4>🗺️ Your Roadmap</h4>
-                        <pre>${data.roadmap}</pre>
-                    </div>
-                `;
-            } catch (error) {
-                container.innerHTML = '<div class="error">Failed to generate roadmap</div>';
-            }
+        function showAddGoalModal() {
+            document.getElementById('addGoalModal').style.display = 'block';
         }
 
-        function showUpdateModal(goalId) {
-            document.getElementById('goalId').value = goalId;
-            document.getElementById('updateModal').style.display = 'block';
+        function closeAddGoalModal() {
+            document.getElementById('addGoalModal').style.display = 'none';
         }
 
-        function closeModal() {
-            document.getElementById('updateModal').style.display = 'none';
-        }
-
-        document.getElementById('updateForm').addEventListener('submit', async (e) => {
+        document.getElementById('addGoalForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            
-            const goalId = document.getElementById('goalId').value;
-            const updateText = document.getElementById('updateText').value;
-            const progressIncrease = document.getElementById('progressIncrease').value;
+
+            const goalData = {
+                title: document.getElementById('goalTitle').value,
+                category: document.getElementById('goalCategory').value,
+                priority: document.getElementById('goalPriority').value,
+                timeframe: document.getElementById('goalTimeframe').value
+            };
 
             try {
-                const response = await fetch(`/update-progress/${goalId}`, {
+                const response = await fetch('/add-goal', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        update_text: updateText,
-                        progress_increase: parseInt(progressIncrease)
-                    })
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(goalData)
                 });
 
                 if (response.ok) {
-                    alert('Progress updated! 🎉');
-                    closeModal();
-                    location.reload();
+                    const newGoal = await response.json();
+                    
+                    // Show success and redirect to goal detail
+                    alert('Goal created! 🎉 Generating your roadmap...');
+                    window.location.href = `/goal/${newGoal.id}`;
+                } else {
+                    alert('Failed to create goal. Please try again.');
                 }
             } catch (error) {
-                alert('Failed to update progress');
+                alert('Error creating goal. Please try again.');
             }
         });
 
-   async function getMotivation(goalId) {
-    // Show loading message
-    const loadingMsg = document.createElement('div');
-    loadingMsg.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 10000; text-align: center;';
-    loadingMsg.innerHTML = '<div style="color: #0A3323; font-size: 1.2rem;">⚡ Generating motivation...</div>';
-    document.body.appendChild(loadingMsg);
-
-    try {
-        const response = await fetch(`/motivation/${goalId}`, {
-            method: 'POST'
-        });
-        
-        if (!response.ok) {
-            throw new Error('Failed to fetch motivation');
-        }
-        
-        const data = await response.json();
-        
-        // Remove loading message
-        document.body.removeChild(loadingMsg);
-        
-        // Show motivation
-        alert(`⚡ MOTIVATION:\n\n${data.motivation}`);
-        
-    } catch (error) {
-        // Remove loading message
-        if (loadingMsg.parentNode) {
-            document.body.removeChild(loadingMsg);
-        }
-        
-        console.error('Motivation error:', error);
-        alert('Failed to get motivation. Please try again.');
-    }
-}
-
-        function showJournalModal(goalId) {
-            const allCards = document.querySelectorAll('.goal-card');
-            let goalTitle = 'Goal ' + goalId;
-            
-            allCards.forEach(function(card) {
-                const titleElement = card.querySelector('h3');
-                const buttons = card.querySelectorAll('button');
-                buttons.forEach(function(button) {
-                    const onclick = button.getAttribute('onclick');
-                    if (onclick && onclick.includes('showJournalModal(' + goalId + ')')) {
-                        if (titleElement) {
-                            goalTitle = titleElement.textContent;
-                        }
-                    }
-                });
-            });
-            
-            document.getElementById('journalGoalId').value = goalId;
-            document.getElementById('journalGoalTitle').textContent = goalTitle;
-            document.getElementById('journalEntry').value = '';
-            document.getElementById('imagePreview').innerHTML = '';
-            
-            const fileInput = document.getElementById('journalImages');
-            if (fileInput) {
-                fileInput.value = '';
-            }
-            
-            document.getElementById('journalModal').style.display = 'block';
-            loadJournalEntries(goalId);
+        function openGoalDetail(goalId) {
+            window.location.href = `/goal/${goalId}`;
         }
 
-        function closeJournalModal() {
-            document.getElementById('journalModal').style.display = 'none';
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('addGoalModal');
+            if (event.target == modal) {
+                closeAddGoalModal();
+            }
         }
-
-        function loadJournalEntries(goalId) {
-            const entriesList = document.getElementById('journalEntriesList');
-            const key = 'journal_' + goalId;
-            const stored = localStorage.getItem(key);
-            const entries = stored ? JSON.parse(stored) : [];
-            
-            if (entries.length === 0) {
-                entriesList.innerHTML = '<p style="color: #999;">No entries yet. Start writing!</p>';
-                return;
-            }
-            
-            let html = '';
-            for (let i = entries.length - 1; i >= 0; i--) {
-                const entry = entries[i];
-                let imagesHTML = '';
-                
-                if (entry.images && entry.images.length > 0) {
-                    imagesHTML = '<div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px;">';
-                    for (let j = 0; j < entry.images.length; j++) {
-                        imagesHTML += '<img src="' + entry.images[j] + '" style="width: 150px; height: 150px; object-fit: cover; border-radius: 8px; cursor: pointer; border: 2px solid #0A3323;" onclick="window.open(this.src, \'_blank\')">';
-                    }
-                    imagesHTML += '</div>';
-                }
-                
-                html += '<div style="background: #f9f9f9; padding: 20px; margin-bottom: 15px; border-radius: 12px; border-left: 5px solid #0A3323;">';
-                html += '<div style="color: #839958; font-size: 0.85rem; margin-bottom: 10px; font-weight: bold;">📅 ' + entry.date + '</div>';
-                html += '<div style="white-space: pre-wrap; line-height: 1.6; color: #333;">' + entry.text + '</div>';
-                html += imagesHTML;
-                html += '</div>';
-            }
-            
-            entriesList.innerHTML = html;
-        }
-
-        document.getElementById('journalImages').addEventListener('change', function(e) {
-            const preview = document.getElementById('imagePreview');
-            preview.innerHTML = '';
-            
-            const files = Array.from(e.target.files);
-            files.forEach(file => {
-                const reader = new FileReader();
-                reader.onload = function(event) {
-                    const img = document.createElement('img');
-                    img.src = event.target.result;
-                    img.style.width = '100px';
-                    img.style.height = '100px';
-                    img.style.objectFit = 'cover';
-                    img.style.borderRadius = '8px';
-                    img.style.border = '2px solid #0A3323';
-                    preview.appendChild(img);
-                };
-                reader.readAsDataURL(file);
-            });
-        });
-
-        document.getElementById('journalForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            const goalId = document.getElementById('journalGoalId').value;
-            const entryText = document.getElementById('journalEntry').value;
-            const imageFiles = document.getElementById('journalImages').files;
-            
-            if (!entryText.trim()) {
-                alert('Please write something!');
-                return;
-            }
-            
-            const images = [];
-            const filePromises = [];
-            
-            for (let i = 0; i < imageFiles.length; i++) {
-                const file = imageFiles[i];
-                const promise = new Promise(function(resolve) {
-                    const reader = new FileReader();
-                    reader.onload = function(e) {
-                        images.push(e.target.result);
-                        resolve();
-                    };
-                    reader.readAsDataURL(file);
-                });
-                filePromises.push(promise);
-            }
-            
-            await Promise.all(filePromises);
-            
-            const key = 'journal_' + goalId;
-            const entries = JSON.parse(localStorage.getItem(key) || '[]');
-            
-            const now = new Date();
-            const dateStr = now.toLocaleDateString('en-US', { 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
-            
-            entries.push({
-                date: dateStr,
-                text: entryText,
-                images: images
-            });
-            
-            localStorage.setItem(key, JSON.stringify(entries));
-            
-            alert('Journal entry saved! 📝✨');
-            
-            document.getElementById('journalEntry').value = '';
-            document.getElementById('journalImages').value = '';
-            document.getElementById('imagePreview').innerHTML = '';
-            
-            loadJournalEntries(goalId);
-        });
     </script>
 </body>
 </html>

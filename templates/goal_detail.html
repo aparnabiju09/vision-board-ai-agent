@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ goal.title }} - Vision Board AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="detail-container">
+        <!-- Back Button -->
+        <div class="back-nav">
+            <a href="/" class="back-button">← Back to Goals</a>
+        </div>
+
+        <!-- Goal Header -->
+        <div class="goal-detail-header">
+            <h1>{{ goal.title }}</h1>
+            <div class="goal-meta">
+                <span class="badge">{{ goal.category }}</span>
+                <span class="badge">{{ goal.timeframe }}</span>
+                <span class="badge priority-{{ goal.priority }}">{{ goal.priority }} priority</span>
+            </div>
+            <div class="progress-large">
+                <div class="progress-bar-large">
+                    <div class="progress-fill" style="width: {{ goal.progress }}%"></div>
+                </div>
+                <span class="progress-text-large">{{ goal.progress }}% Complete</span>
+            </div>
+        </div>
+
+        <!-- Action Cards -->
+        <div class="action-cards">
+            <div class="action-card" onclick="toggleSection('roadmap')">
+                <div class="action-icon">🗺️</div>
+                <h3>Roadmap</h3>
+                <p>AI-generated action plan</p>
+            </div>
+            <div class="action-card" onclick="toggleSection('progress')">
+                <div class="action-icon">📊</div>
+                <h3>Track Progress</h3>
+                <p>Log your achievements</p>
+            </div>
+            <div class="action-card" onclick="toggleSection('journal')">
+                <div class="action-icon">📝</div>
+                <h3>Journal</h3>
+                <p>Document your journey</p>
+            </div>
+            <div class="action-card" onclick="window.location.href='/chat'">
+                <div class="action-icon">💬</div>
+                <h3>AI Coach</h3>
+                <p>Get guidance & motivation</p>
+            </div>
+        </div>
+
+        <!-- Roadmap Section -->
+        <div id="roadmap-section" class="content-section" style="display: none;">
+            <div class="section-header">
+                <h2>🗺️ Your Roadmap</h2>
+                {% if not goal.roadmap %}
+                <button class="btn-primary" onclick="generateRoadmap()">✨ Generate with AI</button>
+                {% else %}
+                <button class="btn-secondary" onclick="generateRoadmap()">🔄 Regenerate</button>
+                {% endif %}
+            </div>
+            
+            <div id="roadmap-content" class="roadmap-content">
+                {% if goal.roadmap %}
+                <pre>{{ goal.roadmap }}</pre>
+                {% else %}
+                <p class="placeholder">Click "Generate with AI" to create your personalized roadmap</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Progress Section -->
+        <div id="progress-section" class="content-section" style="display: none;">
+            <div class="section-header">
+                <h2>📊 Update Progress</h2>
+                <button class="btn-primary" onclick="showProgressModal()">+ Log Achievement</button>
+            </div>
+            
+            <div class="progress-history">
+                {% if goal.progress_log %}
+                    {% for log in goal.progress_log %}
+                    <div class="progress-entry">
+                        <div class="progress-date">{{ log.date }}</div>
+                        <div class="progress-text">{{ log.text }}</div>
+                        <div class="progress-badge">+{{ log.progress }}%</div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <p class="placeholder">No progress logged yet. Start tracking your achievements!</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Journal Section -->
+        <div id="journal-section" class="content-section" style="display: none;">
+            <div class="section-header">
+                <h2>📝 Goal Journal</h2>
+                <button class="btn-primary" onclick="showJournalModal()">+ New Entry</button>
+            </div>
+            
+            <div id="journal-entries" class="journal-entries">
+                <!-- Loaded from localStorage -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Progress Update Modal -->
+    <div id="progressModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeProgressModal()">&times;</span>
+            <h2>📊 Log Your Progress</h2>
+            <form id="progressForm">
+                <div class="form-group">
+                    <label>What did you accomplish?</label>
+                    <textarea id="progressText" rows="3" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Progress Increase (%)</label>
+                    <input type="number" id="progressIncrease" value="5" min="0" max="100">
+                </div>
+                <button type="submit" class="btn-submit">Save Progress</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Journal Modal -->
+    <div id="journalModal" class="modal">
+        <div class="modal-content modal-large">
+            <span class="close" onclick="closeJournalModal()">&times;</span>
+            <h2>📝 New Journal Entry</h2>
+            <form id="journalForm">
+                <div class="form-group">
+                    <label>Write about your journey:</label>
+                    <textarea id="journalEntry" rows="6" placeholder="Share your thoughts, challenges, wins..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Add Photos (optional)</label>
+                    <input type="file" id="journalImages" accept="image/*" multiple>
+                    <div id="imagePreview" class="image-preview"></div>
+                </div>
+                <button type="submit" class="btn-submit">💾 Save Entry</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const goalId = {{ goal.id }};
+
+        function toggleSection(section) {
+            // Hide all sections
+            document.querySelectorAll('.content-section').forEach(s => {
+                s.style.display = 'none';
+            });
+            
+            // Show selected section with animation
+            const sectionElement = document.getElementById(section + '-section');
+            sectionElement.style.display = 'block';
+            sectionElement.style.animation = 'slideIn 0.3s ease-out';
+            
+            // Load journal entries if opening journal
+            if (section === 'journal') {
+                loadJournalEntries();
+            }
+        }
+
+        async function generateRoadmap() {
+            const content = document.getElementById('roadmap-content');
+            content.innerHTML = '<div class="loading">🧠 AI is creating your roadmap...</div>';
+
+            try {
+                const response = await fetch(`/generate-roadmap/${goalId}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                content.innerHTML = `<pre>${data.roadmap}</pre>`;
+            } catch (error) {
+                content.innerHTML = '<div class="error">Failed to generate roadmap. Please try again.</div>';
+            }
+        }
+
+        // Progress Modal
+        function showProgressModal() {
+            document.getElementById('progressModal').style.display = 'block';
+        }
+
+        function closeProgressModal() {
+            document.getElementById('progressModal').style.display = 'none';
+        }
+
+        document.getElementById('progressForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const updateText = document.getElementById('progressText').value;
+            const progressIncrease = parseInt(document.getElementById('progressIncrease').value);
+
+            try {
+                const response = await fetch(`/update-progress/${goalId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ update_text: updateText, progress_increase: progressIncrease })
+                });
+
+                if (response.ok) {
+                    alert('Progress updated! 🎉');
+                    closeProgressModal();
+                    location.reload();
+                }
+            } catch (error) {
+                alert('Failed to update progress');
+            }
+        });
+
+        // Journal Modal
+        function showJournalModal() {
+            document.getElementById('journalModal').style.display = 'block';
+        }
+
+        function closeJournalModal() {
+            document.getElementById('journalModal').style.display = 'none';
+        }
+
+        document.getElementById('journalImages').addEventListener('change', function(e) {
+            const preview = document.getElementById('imagePreview');
+            preview.innerHTML = '';
+            
+            Array.from(e.target.files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = document.createElement('img');
+                    img.src = event.target.result;
+                    img.className = 'preview-img';
+                    preview.appendChild(img);
+                };
+                reader.readAsDataURL(file);
+            });
+        });
+
+        document.getElementById('journalForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const entryText = document.getElementById('journalEntry').value;
+            const imageFiles = document.getElementById('journalImages').files;
+            
+            if (!entryText.trim()) {
+                alert('Please write something!');
+                return;
+            }
+            
+            // Convert images to base64
+            const images = [];
+            for (let file of imageFiles) {
+                const base64 = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.readAsDataURL(file);
+                });
+                images.push(base64);
+            }
+            
+            // Save to localStorage
+            const key = `journal_${goalId}`;
+            const entries = JSON.parse(localStorage.getItem(key) || '[]');
+            
+            entries.push({
+                date: new Date().toLocaleDateString('en-US', { 
+                    year: 'numeric', 
+                    month: 'long', 
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                }),
+                text: entryText,
+                images: images
+            });
+            
+            localStorage.setItem(key, JSON.stringify(entries));
+            
+            alert('Journal entry saved! 📝✨');
+            document.getElementById('journalEntry').value = '';
+            document.getElementById('journalImages').value = '';
+            document.getElementById('imagePreview').innerHTML = '';
+            closeJournalModal();
+            loadJournalEntries();
+        });
+
+        function loadJournalEntries() {
+            const container = document.getElementById('journal-entries');
+            const key = `journal_${goalId}`;
+            const entries = JSON.parse(localStorage.getItem(key) || '[]');
+            
+            if (entries.length === 0) {
+                container.innerHTML = '<p class="placeholder">No journal entries yet. Start documenting your journey!</p>';
+                return;
+            }
+            
+            container.innerHTML = entries.reverse().map(entry => `
+                <div class="journal-entry">
+                    <div class="journal-date">${entry.date}</div>
+                    <div class="journal-text">${entry.text}</div>
+                    ${entry.images && entry.images.length > 0 ? `
+                        <div class="journal-images">
+                            ${entry.images.map(img => `<img src="${img}" onclick="window.open(this.src, '_blank')">`).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        // Close modals on outside click
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
